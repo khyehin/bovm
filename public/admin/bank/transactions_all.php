@@ -275,6 +275,7 @@ try {
 } catch (Throwable $e) {
     $pending_month = 0.0;
 }
+$pending_plus_total_in = $pending_month + $totalInMyr;
 
 // keep query for links (preserve filters)
 $keep = [
@@ -358,6 +359,12 @@ include __DIR__ . '/../include/header.php';
             MYR <?= number_format($netMyr, 2) ?>
           </div>
         </div>
+        
+        <div style="min-width:180px;">
+          <div style="color:#6b7280;"><?= h(tt('admin.bank.all_txn.pending_plus_in', [], 'Pending + Total IN')) ?> :</div>
+          <div style="font-size:18px;font-weight:700;margin-top:4px;">MYR <?= number_format($pending_plus_total_in, 2) ?></div>
+        </div>
+
       </div>
     </div>
 
