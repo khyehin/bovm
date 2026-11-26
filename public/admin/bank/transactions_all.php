@@ -249,6 +249,33 @@ foreach ($rows as $r) {
 $netMyr     = $totalInMyr - $totalOutMyr;
 $currentMyr = $openingMyr + $netMyr;
 
+// Pending amount: keep this in sync with the Dashboard "This month" Pending card.
+// It represents outstanding customer invoices, so it is intentionally independent
+// of the bank account and date filters on this page.
+$pending_month = 0.0;
+try {
+    $st = $pdo->query("
+        SELECT
+          t.id,
+          COALESCE(t.order_total, 0) AS order_total,
+          COALESCE(SUM(p.amount), 0) AS paid_total
+        FROM customer_txn t
+        LEFT JOIN customer_txn_payments p ON p.customer_txn_id = t.id
+        WHERE t.txn_type = 'IN'
+          AND (t.is_contra IS NULL OR t.is_contra = 0)
+          AND (t.status IS NULL OR t.status <> 'CONFIRMED')
+          AND UPPER(TRIM(COALESCE(t.doc_flow_status, ''))) <> 'REJECTED'
+          AND (UPPER(COALESCE(t.in_kind, '')) = '' OR UPPER(COALESCE(t.in_kind, '')) = 'INVOICE')
+        GROUP BY t.id
+    ");
+    while ($r = $st->fetch()) {
+        $unpaid = (float)($r['order_total'] ?? 0) - (float)($r['paid_total'] ?? 0);
+        if ($unpaid > 0.0001) $pending_month += $unpaid;
+    }
+} catch (Throwable $e) {
+    $pending_month = 0.0;
+}
+
 // keep query for links (preserve filters)
 $keep = [
     'date_from' => $date_from,
@@ -306,6 +333,11 @@ include __DIR__ . '/../include/header.php';
         <div style="min-width:220px;">
           <div style="color:#6b7280;"><?= h(tt('admin.bank.all_txn.current', [], 'Current balance')) ?></div>
           <div style="font-size:18px;font-weight:700;margin-top:4px;">MYR <?= number_format($currentMyr, 2) ?></div>
+        </div>
+
+        <div style="min-width:220px;">
+          <div style="color:#6b7280;"><?= h(tt('admin.dashboard.this_month', [], 'This month')) ?> <?= h(tt('admin.dashboard.pending', [], 'Pending')) ?></div>
+          <div style="font-size:18px;font-weight:700;margin-top:4px;color:#b91c1c;">MYR <?= number_format($pending_month, 2) ?></div>
         </div>
       </div>
 
